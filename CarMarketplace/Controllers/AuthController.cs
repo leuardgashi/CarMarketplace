@@ -17,13 +17,11 @@ namespace CarMarketplace.Controllers
     public class AuthController : ControllerBase
     {
         private readonly CarDbContext _context;
-        private readonly ILogger<AuthController> _logger;
         private readonly ITokenService _tokenService;
 
-        public AuthController(CarDbContext context, ILogger<AuthController> logger, ITokenService tokenService)
+        public AuthController(CarDbContext context, ITokenService tokenService)
         {
             _context = context;
-            _logger = logger;
             _tokenService = tokenService;
         }
 
@@ -43,7 +41,7 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                var user = _context.Users.First(u => u.Email == login.Email);
+                var user = _context.Users.First(x => x.Email == login.Email);
 
 
                 bool isPasswordValid = BCrypt.Net.BCrypt.Verify(login.Password, user!.PasswordHash);
@@ -57,7 +55,7 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                var role = _context.Roles.First(r => r.Id == user!.RoleId);
+                var role = _context.Roles.First(x => x.Id == user!.RoleId);
 
                 var tokenString = _tokenService.GenerateToken(user!, role!.Name);
 
@@ -65,17 +63,16 @@ namespace CarMarketplace.Controllers
             }
             catch (Exception ex)
             {
-                return Ok(ex.Message + ex.Source + new
+                return Ok(ex.Message + "! " + ex.Source + "! " + new
                 {
                     Success = false,
-                    Message = "Error geting the token. Please try again!"
+                    Message = "Error getting the token. Please try again!"
                 });
             }
         }
 
 
         [HttpPost]
-        [Authorize]
         [Route("Login")]
         public async Task<IActionResult> Login([FromBody] LoginDto loginRequest)
         {
@@ -90,14 +87,14 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == loginRequest.Email);
+                var user = await _context.Users.FirstOrDefaultAsync(x => x.Email == loginRequest.Email);
 
                 if (user == null)
                 {
                     return Ok(new
                     {
                         Success = false,
-                        Message = "The User can't be found!"
+                        Message = $"The user with this email: {loginRequest.Email}, can't be found!"
                     });
                 }
 
@@ -119,7 +116,7 @@ namespace CarMarketplace.Controllers
                     return Ok(new
                     {
                         Success = false,
-                        Message = "This User is not active!"
+                        Message = "The user is not active!"
                     });
                 }
 
@@ -128,11 +125,11 @@ namespace CarMarketplace.Controllers
                     return Ok(new
                     {
                         Success = false,
-                        Message = "This User is not verified!"
+                        Message = "The user is not verified!"
                     });
                 }
 
-                var role = _context.Roles.FirstOrDefault(r => r.Id == user.RoleId);
+                var role = _context.Roles.FirstOrDefault(x => x.Id == user.RoleId);
                 if (role == null)
                 {
                     return Ok(new
@@ -144,16 +141,28 @@ namespace CarMarketplace.Controllers
 
                 var tokenString = _tokenService.GenerateToken(user, role.Name);
 
+                if (tokenString == null)
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = "The token faild to be generated!"
+                    });
+                }
+
                 return Ok(new
                 {
                     Success = true,
                     Message = "Login successfully.",
-                    token = tokenString
+                    token = tokenString,
+                    user.Id,
+                    user.Email,
+                    user.RoleId
                 });
             }
             catch (Exception ex)
             {
-                return Ok(ex.Message + ex.Source + new
+                return Ok(ex.Message + "! " + ex.Source + "! " + new
                 {
                     Success = false,
                     Message = "Error during login. Please try again!"

@@ -12,12 +12,10 @@ namespace CarMarketplace.Controllers
     public class UserController : ControllerBase
     {
         private readonly CarDbContext _context;
-        private readonly ILogger<UserController> _logger;
 
-        public UserController(CarDbContext context, ILogger<UserController> logger)
+        public UserController(CarDbContext context)
         {
             _context = context;
-            _logger = logger;
         }
 
 
@@ -31,29 +29,29 @@ namespace CarMarketplace.Controllers
                     return Ok(new 
                     {
                         Success = false,
-                        Message = "Page and Page Size must be greater than 0."
+                        Message = "Page and Page Size must be greater than 0!"
                     });
                 }
 
-                var users = await _context.Users.AsNoTracking().OrderBy(u => u.Id).Skip((page - 1) * pageSize).Take(pageSize).
-                    Select(u => new UserResponse
+                var users = await _context.Users.AsNoTracking().OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).
+                    Select(x => new UserResponse
                     {
-                        Id = u.Id,
-                        FullName = u.FullName,
-                        Email = u.Email,
-                        PhoneNumber = u.PhoneNumber,
-                        RoleId = u.RoleId,
-                        IsActive = u.IsActive
+                        Id = x.Id,
+                        FullName = x.FullName,
+                        Email = x.Email,
+                        PhoneNumber = x.PhoneNumber,
+                        RoleId = x.RoleId,
+                        IsActive = x.IsActive
                     }).ToListAsync();
 
                 return Ok(users);
             }
             catch (Exception ex)
             {
-                return Ok(ex.Message + ex.Source + new
+                return Ok(ex.Message + "! " + ex.Source + "! " + new
                 {
                     Success = false,
-                    Message = "Error geting the users. Please try again!"
+                    Message = "Error getting the users. Please try again!"
                 });
             }
         }
@@ -65,14 +63,23 @@ namespace CarMarketplace.Controllers
         {
             try
             {
-                var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
+                if (id <= 0)
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = "The Id is not valid!"
+                    });
+                }
+
+                var user = await _context.Users.FirstOrDefaultAsync(x => x.Id == id);
 
                 if (user == null)
                 {
                     return Ok(new
                     {
                         Success = false,
-                        Message = "The User can't be found!"
+                        Message = $"The user with this Id: {id}, can't be found!"
                     });
                 }
 
@@ -88,7 +95,8 @@ namespace CarMarketplace.Controllers
             }
             catch (Exception ex)
             {
-                return Ok(ex.Message + ex.Source + new {
+                return Ok(ex.Message + "! " + ex.Source + "! " + new
+                {
                     Success = false,
                     Message = "Error getting the user. Please try again!"
                 });
@@ -97,7 +105,7 @@ namespace CarMarketplace.Controllers
 
 
         [HttpPost]
-        [Route("AddUser")]
+        [Route("CreateUser")]
         public async Task<ActionResult<UserDto>> CreateUser([FromBody] UserRequest request)
         {
             try
@@ -109,26 +117,26 @@ namespace CarMarketplace.Controllers
                     return Ok(new
                     {
                         Success = false,
-                        Message = "Invalid User data. The data can't be empty!"
+                        Message = "Invalid user data. The data can't be empty!"
                     });
                 }
 
-                if (_context.Users.Any(u => u.Email == request.Email))
+                if (_context.Users.Any(x => x.Email == request.Email))
                 {
                     return Ok(new
                     {
                         Success = false,
-                        Message = "This Email already exists!"
+                        Message = "This email already exists!"
                     });
                 }
 
-                var role = _context.Roles.FirstOrDefault(r => r.Id == request.RoleId);
+                var role = _context.Roles.FirstOrDefault(x => x.Id == request.RoleId);
                 if (role == null) 
                 {
                     return Ok(new
                     {
                         Success = false,
-                        Message = $"The role with this Id: {request.RoleId} can't be found!"
+                        Message = $"The role with this Id: {request.RoleId}, can't be found!"
                     });
                 }
 
@@ -145,7 +153,7 @@ namespace CarMarketplace.Controllers
                     IsVerified = false,
                     IsActive = true,
                     CreatedAt = DateTime.Now,
-                    UpdatedAt = DateTime.Now,
+                    UpdatedAt = DateTime.Now
                 };
 
                 _context.Users.Add(user);
@@ -158,15 +166,15 @@ namespace CarMarketplace.Controllers
                     Email = user.Email,
                     PhoneNumber = user.PhoneNumber,
                     RoleId = user.RoleId,
-                    IsActive = user.IsActive,
+                    IsActive = user.IsActive
                 });
             }
             catch (Exception ex)
             {
-                return Ok(ex.Message + ex.Source + new
+                return Ok(ex.Message + "! " + ex.Source + "! " + new
                 {
                     Success = false,
-                    Message = "Error creating user. Please try again!"
+                    Message = "Error creating the user. Please try again!"
                 });
             }
         }
@@ -183,7 +191,7 @@ namespace CarMarketplace.Controllers
                     return Ok(new
                     {
                         Success = false,
-                        Message = "The User ID is invalid!"
+                        Message = "The Id is not valid!"
                     });
                 }
 
@@ -193,7 +201,7 @@ namespace CarMarketplace.Controllers
                     return Ok(new
                     {
                         Success = false,
-                        Message = "The User can't be found!"
+                        Message = $"The user with this Id: {id}, can't be found!"
                     });
                 }
 
@@ -209,9 +217,11 @@ namespace CarMarketplace.Controllers
                     return Ok(new
                     {
                         Success = false,
-                        Message = "At least one field must be provided for an update."
+                        Message = "At least one field must be provided for an update!"
                     });
                 }
+
+                var role = _context.Roles.FirstOrDefault(x => x.Id == request.RoleId);
 
                 if (request.Id > 0) user.Id = request.Id;
                 if (!string.IsNullOrWhiteSpace(request.FullName)) user.FullName = request.FullName;
@@ -221,7 +231,19 @@ namespace CarMarketplace.Controllers
                     user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
                 }
                 if (!string.IsNullOrWhiteSpace(request.PhoneNumber)) user.PhoneNumber = request.PhoneNumber;
-                if (request.RoleId > 0) user.RoleId = request.RoleId;
+                if (request.RoleId > 0)
+                {
+                    if (role == null)
+                    {
+                        return Ok(new
+                        {
+                            Success = false,
+                            Message = $"The role with this Id: {request.RoleId}, can't be found!"
+                        });
+                    }
+
+                    user.RoleId = request.Id;
+                }
                 if (request.IsActive != user.IsActive)
                 {
                     user.IsActive = request.IsActive;
@@ -230,11 +252,12 @@ namespace CarMarketplace.Controllers
                 user.UpdatedAt = DateTime.Now;
                 await _context.SaveChangesAsync();
 
-                return Ok("The User has been updated successfully!");
+
+                return Ok("The user has been updated successfully!");
             }
             catch (Exception ex)
             {
-                return Ok(ex.Message + ex.Source + new
+                return Ok(ex.Message + "! " + ex.Source + "! " + new
                 {
                     Success = false,
                     Message = "Error updating the user. Please try again!"
@@ -254,7 +277,7 @@ namespace CarMarketplace.Controllers
                     return Ok(new
                     {
                         Success = false,
-                        Message = "The User ID is not valid!"
+                        Message = "The Id is not valid!"
                     });
                 }
 
@@ -265,18 +288,18 @@ namespace CarMarketplace.Controllers
                     return Ok(new
                     {
                         Success = false,
-                        Message = "The User can't be found!"
+                        Message = $"The user with this Id: {id}, can't be found!"
                     });
                 }
 
                 _context.Users.Remove(user);
                 await _context.SaveChangesAsync();
 
-                return Ok("The User has been deleted successfully!");
+                return Ok("The user has been deleted successfully!");
             }
             catch (Exception ex)
             {
-                return Ok(ex.Message + ex.Source + new
+                return Ok(ex.Message + "! " + ex.Source + "! " + new
                 {
                     Success = false,
                     Message = "Error deleting the user. Please try again!"
