@@ -126,7 +126,17 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
+                var user = _context.Users.FirstOrDefault(x => x.Id == request.UserId);
                 var address = _context.Addresses.FirstOrDefault(x => x.Id == request.AddressId);
+
+                if (user == null)
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = $"The user with this Id: {request.UserId}, can't be found!"
+                    });
+                }
 
                 if (address == null)
                 {
@@ -215,6 +225,7 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
+                var user = _context.Users.FirstOrDefault(x => x.Id == request.UserId);
                 var address = _context.Addresses.FirstOrDefault(x => x.Id == request.AddressId);
 
                 if (request.Id > 0) dealer.Id = request.Id;
@@ -236,7 +247,19 @@ namespace CarMarketplace.Controllers
                     dealer.AddressId = request.AddressId;
                 }
                 if (!string.IsNullOrWhiteSpace(request.TaxId)) dealer.TaxId = request.TaxId;
-                if (request.UserId > 0) dealer.UserId = request.UserId;
+                if (request.UserId > 0)
+                {
+                    if (user == null)
+                    {
+                        return Ok(new
+                        {
+                            Success = false,
+                            Message = $"The user with this Id: {request.UserId}, can't be found!"
+                        });
+                    }
+
+                    dealer.UserId = request.UserId;
+                }
 
                 dealer.UpdatedAt = DateTime.Now;
                 await _context.SaveChangesAsync();
