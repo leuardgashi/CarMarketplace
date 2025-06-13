@@ -35,11 +35,12 @@ namespace CarMarketplace.Controllers
                 }
 
                 var cities = await _context.Cities.AsNoTracking().OrderBy(x => x.Id).Skip((page - 1) * pageSize).Take(pageSize).
-                    Select(x => new City
+                    Select(x => new CityDto
                     {
                         Id = x.Id,
                         Name = x.Name,
-                        CountryId = x.CountryId
+                        CountryId = x.CountryId,
+                        PostalCode = x.PostalCode
                     }).ToListAsync();
 
                 return Ok(cities);
@@ -85,7 +86,8 @@ namespace CarMarketplace.Controllers
                 {
                     Id = city.Id,
                     Name = city.Name,
-                    CountryId = city.CountryId
+                    CountryId = city.CountryId,
+                    PostalCode = city.PostalCode
                 });
             }
             catch (Exception ex)
@@ -105,7 +107,8 @@ namespace CarMarketplace.Controllers
         {
             try
             {
-                if (request == null || request.Id <= 0 || string.IsNullOrWhiteSpace(request.Name) || request.CountryId <= 0)
+                if (request == null || request.Id <= 0 || string.IsNullOrWhiteSpace(request.Name) || 
+                    request.CountryId <= 0 || string.IsNullOrWhiteSpace(request.PostalCode))
                 {
                     return Ok(new
                     {
@@ -138,7 +141,8 @@ namespace CarMarketplace.Controllers
                 {
                     Id = request.Id,
                     Name = request.Name,
-                    CountryId = request.CountryId
+                    CountryId = request.CountryId,
+                    PostalCode = request.PostalCode
                 };
 
                 _context.Cities.Add(city);
@@ -148,7 +152,8 @@ namespace CarMarketplace.Controllers
                 {
                     Id = city.Id,
                     Name = city.Name,
-                    CountryId = city.CountryId
+                    CountryId = city.CountryId,
+                    PostalCode = city.PostalCode
                 });
             }
             catch (Exception ex)
@@ -188,8 +193,8 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                if (request.Id <= 0 &&
-                    string.IsNullOrWhiteSpace(request.Name) && request.CountryId <= 0)
+                if (request.Id <= 0 && string.IsNullOrWhiteSpace(request.Name) && 
+                    request.CountryId <= 0 && string.IsNullOrWhiteSpace(request.PostalCode))
                 {
                     return Ok(new
                     {
@@ -215,6 +220,7 @@ namespace CarMarketplace.Controllers
 
                     city.CountryId = request.CountryId;
                 }
+                if (!string.IsNullOrWhiteSpace(request.PostalCode)) city.PostalCode = request.PostalCode;
 
                 if (_context.Cities.Any(x => x.Name == request.Name && x.CountryId == request.CountryId))
                 {
