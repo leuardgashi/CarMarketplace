@@ -1,6 +1,7 @@
 ﻿using CarMarketplace.Data;
 using CarMarketplace.Dto;
 using CarMarketplace.Models;
+using CarMarketplace.Services.IdGenerator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,10 +14,12 @@ namespace CarMarketplace.Controllers
     public class CarFeatureValueController : ControllerBase
     {
         private readonly CarDbContext _context;
+        private readonly IIdGenerationService _idService;
 
-        public CarFeatureValueController(CarDbContext context)
+        public CarFeatureValueController(CarDbContext context, IIdGenerationService idService)
         {
             _context = context;
+            _idService = idService;
         }
 
 
@@ -101,16 +104,27 @@ namespace CarMarketplace.Controllers
 
         [HttpPost]
         [Route("CreateCarFeatureValue")]
-        public async Task<ActionResult<CarFeatureValueDto>> CreateCarFeatureValue([FromBody] CarFeatureValueDto request)
+        public async Task<ActionResult<CarFeatureValueDto>> CreateCarFeatureValue([FromBody] CarFeatureValueRequest request)
         {
             try
             {
-                if (request == null || request.Id <= 0 || request.CarId <= 0 || request.FeatureId <= 0)
+                if (request == null || request.CarId <= 0 || request.FeatureId <= 0)
                 {
                     return Ok(new
                     {
                         Success = false,
                         Message = "Invalid car feature value data. The data can't be empty!"
+                    });
+                }
+
+                var newId = await _idService.GetNextIdAsync("Models", "Id");
+
+                if (newId <= 0)
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = "Failed to generate a new ID!"
                     });
                 }
 
@@ -146,7 +160,7 @@ namespace CarMarketplace.Controllers
 
                 var featureValue = new CarFeatureValue
                 {
-                    Id = request.Id,
+                    Id = newId,
                     CarId = request.CarId,
                     FeatureId = request.FeatureId
                 };
@@ -174,7 +188,7 @@ namespace CarMarketplace.Controllers
 
         [HttpPut]
         [Route("UpdateCarFeatureValue/{id}")]
-        public async Task<IActionResult> UpdateCarFeatureValue(int id, [FromBody] CarFeatureValueDto request)
+        public async Task<IActionResult> UpdateCarFeatureValue(int id, [FromBody] CarFeatureValueRequest request)
         {
             try
             {
@@ -198,7 +212,7 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                if (request.Id <= 0 && request.CarId <= 0 && request.FeatureId <= 0)
+                if (request.CarId <= 0 && request.FeatureId <= 0)
                 {
                     return Ok(new
                     {
@@ -210,7 +224,6 @@ namespace CarMarketplace.Controllers
                 var car = _context.CarListings.FirstOrDefault(x => x.Id == request.CarId);
                 var feature = _context.CarFeatures.FirstOrDefault(x => x.Id == request.FeatureId);
 
-                if (request.Id > 0) featureValue.Id = request.Id;
                 if (request.CarId > 0)
                 {
                     if (car == null)

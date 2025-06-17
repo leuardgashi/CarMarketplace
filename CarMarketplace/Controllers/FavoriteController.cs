@@ -1,6 +1,7 @@
 ﻿using CarMarketplace.Data;
 using CarMarketplace.Dto;
 using CarMarketplace.Models;
+using CarMarketplace.Services.IdGenerator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,12 @@ namespace CarMarketplace.Controllers
     public class FavoriteController : ControllerBase
     {
         private readonly CarDbContext _context;
+        private readonly IIdGenerationService _idService;
 
-        public FavoriteController(CarDbContext context)
+        public FavoriteController(CarDbContext context, IIdGenerationService idService)
         {
             _context = context;
+            _idService = idService;
         }
 
 
@@ -100,16 +103,27 @@ namespace CarMarketplace.Controllers
 
         [HttpPost]
         [Route("CreateFavorite")]
-        public async Task<ActionResult<FavoriteDto>> CreateFavorite([FromBody] FavoriteDto request)
+        public async Task<ActionResult<FavoriteDto>> CreateFavorite([FromBody] FavoriteRequest request)
         {
             try
             {
-                if (request == null || request.Id <= 0 || request.UserId <= 0 || request.CarId <= 0)
+                if (request == null || request.UserId <= 0 || request.CarId <= 0)
                 {
                     return Ok(new
                     {
                         Success = false,
                         Message = "Invalid favorite data. The data can't be empty!"
+                    });
+                }
+
+                var newId = await _idService.GetNextIdAsync("CarImages", "Id");
+
+                if (newId <= 0)
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = "Failed to generate a new ID!"
                     });
                 }
 
@@ -145,7 +159,7 @@ namespace CarMarketplace.Controllers
 
                 var favorite = new Favorite
                 {
-                    Id = request.Id,
+                    Id = newId,
                     UserId= request.UserId,
                     CarId = request.CarId,
                     CreatedAt = DateTime.Now,
@@ -175,7 +189,7 @@ namespace CarMarketplace.Controllers
 
         [HttpPut]
         [Route("UpdateFavorite/{id}")]
-        public async Task<IActionResult> UpdateFavorite(int id, [FromBody] FavoriteDto request)
+        public async Task<IActionResult> UpdateFavorite(int id, [FromBody] FavoriteRequest request)
         {
             try
             {
@@ -199,7 +213,7 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                if (request.Id <= 0 && request.UserId <= 0 && request.CarId <= 0)
+                if (request.UserId <= 0 && request.CarId <= 0)
                 {
                     return Ok(new
                     {
@@ -211,7 +225,6 @@ namespace CarMarketplace.Controllers
                 var user = _context.Users.FirstOrDefault(x => x.Id == request.UserId);
                 var car = _context.CarListings.FirstOrDefault(x => x.Id == request.CarId);
 
-                if (request.Id > 0) favorite.Id = request.Id;
                 if (request.UserId > 0)
                 {
                     if (user == null)

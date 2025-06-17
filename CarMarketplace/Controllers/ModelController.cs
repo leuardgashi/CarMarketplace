@@ -1,6 +1,7 @@
 ﻿using CarMarketplace.Data;
 using CarMarketplace.Dto;
 using CarMarketplace.Models;
+using CarMarketplace.Services.IdGenerator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,12 @@ namespace CarMarketplace.Controllers
     public class ModelController : ControllerBase
     {
         private readonly CarDbContext _context;
+        private readonly IIdGenerationService _idService;
 
-        public ModelController(CarDbContext context)
+        public ModelController(CarDbContext context, IIdGenerationService idService)
         {
             _context = context;
+            _idService = idService;
         }
 
 
@@ -92,17 +95,28 @@ namespace CarMarketplace.Controllers
 
         [HttpPost]
         [Route("CreateModel")]
-        public async Task<ActionResult<ModelDto>> CreateModel([FromBody] ModelDto request)
+        public async Task<ActionResult<ModelDto>> CreateModel([FromBody] ModelRequest request)
         {
             try
             {
-                if (request == null || request.Id <= 0 || request.BrandId <=0 ||
+                if (request == null || request.BrandId <=0 ||
                     string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Description))
                 {
                     return Ok(new
                     {
                         Success = false,
                         Message = "Invalid model data. The data can't be empty!"
+                    });
+                }
+
+                var newId = await _idService.GetNextIdAsync("Models", "Id");
+
+                if (newId <= 0)
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = "Failed to generate a new ID!"
                     });
                 }
 
@@ -119,7 +133,7 @@ namespace CarMarketplace.Controllers
 
                 var model = new Model
                 {
-                    Id = request.Id,
+                    Id = newId,
                     BrandId = request.BrandId,
                     Name = request.Name,
                     Description = request.Description
@@ -149,7 +163,7 @@ namespace CarMarketplace.Controllers
 
         [HttpPut]
         [Route("UpdateModel/{id}")]
-        public async Task<IActionResult> UpdateModel(int id, [FromBody] ModelDto request)
+        public async Task<IActionResult> UpdateModel(int id, [FromBody] ModelRequest request)
         {
             try
             {
@@ -173,7 +187,7 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                if (request.Id <= 0 && request.BrandId <= 0 &&
+                if (request.BrandId <= 0 &&
                     string.IsNullOrWhiteSpace(request.Name) && string.IsNullOrWhiteSpace(request.Description))
                 {
                     return Ok(new
@@ -185,7 +199,6 @@ namespace CarMarketplace.Controllers
 
                 var brand = _context.Brands.FirstOrDefault(x => x.Id == request.BrandId);
 
-                if (request.Id > 0) model.Id = request.Id;
                 if (request.BrandId > 0)
                 {
                     if (brand == null)

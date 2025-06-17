@@ -8,4 +8,11 @@
 
         public int? CarId { get; set; }
     }
+
+    public class FavoriteRequest
+    {
+        public int? UserId { get; set; }
+
+        public int? CarId { get; set; }
+    }
 }

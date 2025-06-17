@@ -1,6 +1,7 @@
 ﻿using CarMarketplace.Data;
 using CarMarketplace.Dto;
 using CarMarketplace.Models;
+using CarMarketplace.Services.IdGenerator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,12 @@ namespace CarMarketplace.Controllers
     public class UserController : ControllerBase
     {
         private readonly CarDbContext _context;
+        private readonly IIdGenerationService _idService;
 
-        public UserController(CarDbContext context)
+        public UserController(CarDbContext context, IIdGenerationService idService)
         {
             _context = context;
+            _idService = idService;
         }
 
 
@@ -110,7 +113,7 @@ namespace CarMarketplace.Controllers
         {
             try
             {
-                if (request == null || request.Id <= 0 || string.IsNullOrWhiteSpace(request.FullName) ||
+                if (request == null || string.IsNullOrWhiteSpace(request.FullName) ||
                     string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password) || 
                     string.IsNullOrWhiteSpace(request.PhoneNumber) || request.RoleId <= 0)
                 {
@@ -118,6 +121,17 @@ namespace CarMarketplace.Controllers
                     {
                         Success = false,
                         Message = "Invalid user data. The data can't be empty!"
+                    });
+                }
+
+                var newId = await _idService.GetNextIdAsync("Users", "Id");
+
+                if (newId <= 0)
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = "Failed to generate a new ID!"
                     });
                 }
 
@@ -144,7 +158,7 @@ namespace CarMarketplace.Controllers
 
                 var user = new User
                 {
-                    Id = request.Id,
+                    Id = newId,
                     FullName = request.FullName,
                     Email = request.Email,
                     PasswordHash = hashedPassword,
@@ -206,8 +220,7 @@ namespace CarMarketplace.Controllers
                 }
 
 
-                if (request.Id <= 0 &&
-                    string.IsNullOrWhiteSpace(request.FullName) &&
+                if (string.IsNullOrWhiteSpace(request.FullName) &&
                     string.IsNullOrWhiteSpace(request.Email) &&
                     string.IsNullOrWhiteSpace(request.Password) &&
                     string.IsNullOrWhiteSpace(request.PhoneNumber) &&
@@ -223,7 +236,6 @@ namespace CarMarketplace.Controllers
 
                 var role = _context.Roles.FirstOrDefault(x => x.Id == request.RoleId);
 
-                if (request.Id > 0) user.Id = request.Id;
                 if (!string.IsNullOrWhiteSpace(request.FullName)) user.FullName = request.FullName;
                 if (!string.IsNullOrWhiteSpace(request.Email)) user.Email = request.Email;
                 if (!string.IsNullOrWhiteSpace(request.Password))
@@ -242,7 +254,7 @@ namespace CarMarketplace.Controllers
                         });
                     }
 
-                    user.RoleId = request.Id;
+                    user.RoleId = request.RoleId;
                 }
                 if (request.IsActive != user.IsActive)
                 {

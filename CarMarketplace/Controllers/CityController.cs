@@ -1,6 +1,7 @@
 ﻿using CarMarketplace.Data;
 using CarMarketplace.Dto;
 using CarMarketplace.Models;
+using CarMarketplace.Services.IdGenerator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,10 +14,12 @@ namespace CarMarketplace.Controllers
     public class CityController : ControllerBase
     {
         private readonly CarDbContext _context;
+        private readonly IIdGenerationService _idService;
 
-        public CityController(CarDbContext context)
+        public CityController(CarDbContext context, IIdGenerationService idService)
         {
             _context = context;
+            _idService = idService;
         }
 
 
@@ -103,17 +106,28 @@ namespace CarMarketplace.Controllers
 
         [HttpPost]
         [Route("CreateCity")]
-        public async Task<ActionResult<CityDto>> CreateCity([FromBody] CityDto request)
+        public async Task<ActionResult<CityDto>> CreateCity([FromBody] CityRequest request)
         {
             try
             {
-                if (request == null || request.Id <= 0 || string.IsNullOrWhiteSpace(request.Name) || 
+                if (request == null || string.IsNullOrWhiteSpace(request.Name) || 
                     request.CountryId <= 0 || string.IsNullOrWhiteSpace(request.PostalCode))
                 {
                     return Ok(new
                     {
                         Success = false,
                         Message = "Invalid city data. The data can't be empty!"
+                    });
+                }
+
+                var newId = await _idService.GetNextIdAsync("Cities", "Id");
+
+                if (newId <= 0)
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = "Failed to generate a new ID!"
                     });
                 }
 
@@ -139,7 +153,7 @@ namespace CarMarketplace.Controllers
 
                 var city = new City
                 {
-                    Id = request.Id,
+                    Id = newId,
                     Name = request.Name,
                     CountryId = request.CountryId,
                     PostalCode = request.PostalCode
@@ -169,7 +183,7 @@ namespace CarMarketplace.Controllers
 
         [HttpPut]
         [Route("UpdateCity/{id}")]
-        public async Task<IActionResult> UpdateCity(int id, [FromBody] CityDto request)
+        public async Task<IActionResult> UpdateCity(int id, [FromBody] CityRequest request)
         {
             try
             {
@@ -193,7 +207,7 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                if (request.Id <= 0 && string.IsNullOrWhiteSpace(request.Name) && 
+                if (string.IsNullOrWhiteSpace(request.Name) && 
                     request.CountryId <= 0 && string.IsNullOrWhiteSpace(request.PostalCode))
                 {
                     return Ok(new
@@ -205,7 +219,6 @@ namespace CarMarketplace.Controllers
 
                 var country = _context.Countries.FirstOrDefault(x => x.Id == request.CountryId);
 
-                if (request.Id > 0) city.Id = request.Id;
                 if (!string.IsNullOrWhiteSpace(request.Name)) city.Name = request.Name;
                 if (request.CountryId > 0)
                 {

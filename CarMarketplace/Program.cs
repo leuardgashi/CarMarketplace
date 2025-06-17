@@ -1,4 +1,5 @@
 using CarMarketplace.Data;
+using CarMarketplace.Services.IdGenerator;
 using CarMarketplace.Services.Jwt;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,8 @@ var configuration = new ConfigurationBuilder()
                .Build();
 
 builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<IIdGenerationService, IdGenerationService>();
+
 
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle

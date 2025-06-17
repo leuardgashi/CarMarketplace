@@ -1,4 +1,6 @@
-﻿namespace CarMarketplace.Dto
+﻿using System.Text.Json.Serialization;
+
+namespace CarMarketplace.Dto
 {
     public class RoleDto
     {

@@ -1,6 +1,7 @@
 ﻿using CarMarketplace.Data;
 using CarMarketplace.Dto;
 using CarMarketplace.Models;
+using CarMarketplace.Services.IdGenerator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,12 @@ namespace CarMarketplace.Controllers
     public class CarImageController : ControllerBase
     {
         private readonly CarDbContext _context;
+        private readonly IIdGenerationService _idService;
 
-        public CarImageController(CarDbContext context)
+        public CarImageController(CarDbContext context, IIdGenerationService idService)
         {
             _context = context;
+            _idService = idService;
         }
 
 
@@ -102,17 +105,28 @@ namespace CarMarketplace.Controllers
 
         [HttpPost]
         [Route("CreateCarImage")]
-        public async Task<ActionResult<CarImageDto>> CreateCarImage([FromBody] CarImageDto request)
+        public async Task<ActionResult<CarImageDto>> CreateCarImage([FromBody] CarImageRequest request)
         {
             try
             {
-                if (request == null || request.Id <= 0 || request.CarId <= 0 ||
+                if (request == null || request.CarId <= 0 ||
                     string.IsNullOrWhiteSpace(request.ImageUrl) || request.IsPrimary == null)
                 {
                     return Ok(new
                     {
                         Success = false,
                         Message = "Invalid car image data. The data can't be empty!"
+                    });
+                }
+
+                var newId = await _idService.GetNextIdAsync("CarImages", "Id");
+
+                if (newId <= 0)
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = "Failed to generate a new ID!"
                     });
                 }
 
@@ -129,7 +143,7 @@ namespace CarMarketplace.Controllers
 
                 var carImage = new CarImage
                 {
-                    Id = request.Id,
+                    Id = newId,
                     CarId = request.CarId,
                     ImageUrl = request.ImageUrl,
                     IsPrimary = request.IsPrimary,
@@ -161,7 +175,7 @@ namespace CarMarketplace.Controllers
 
         [HttpPut]
         [Route("UpdateCarImage/{id}")]
-        public async Task<IActionResult> UpdateCarImage(int id, [FromBody] CarImageDto request)
+        public async Task<IActionResult> UpdateCarImage(int id, [FromBody] CarImageRequest request)
         {
             try
             {
@@ -185,7 +199,7 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                if (request.Id <= 0 && request.CarId <= 0 &&
+                if (request.CarId <= 0 &&
                     string.IsNullOrWhiteSpace(request.ImageUrl) && request.IsPrimary == null)
                 {
                     return Ok(new
@@ -197,7 +211,6 @@ namespace CarMarketplace.Controllers
 
                 var car = _context.CarListings.FirstOrDefault(x => x.Id == request.CarId);
 
-                if (request.Id > 0) carImage.Id = request.Id;
                 if (request.CarId > 0)
                 {
                     if (car == null)

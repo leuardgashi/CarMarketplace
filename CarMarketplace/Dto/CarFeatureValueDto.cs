@@ -8,4 +8,11 @@
 
         public int? FeatureId { get; set; }
     }
+
+    public class CarFeatureValueRequest
+    {
+        public int? CarId { get; set; }
+
+        public int? FeatureId { get; set; }
+    }
 }

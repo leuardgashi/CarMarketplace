@@ -1,6 +1,7 @@
 ﻿using CarMarketplace.Data;
 using CarMarketplace.Dto;
 using CarMarketplace.Models;
+using CarMarketplace.Services.IdGenerator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,12 @@ namespace CarMarketplace.Controllers
     public class ReviewController : ControllerBase
     {
         private readonly CarDbContext _context;
+        private readonly IIdGenerationService _idService;
 
-        public ReviewController(CarDbContext context)
+        public ReviewController(CarDbContext context, IIdGenerationService idService)
         {
             _context = context;
+            _idService = idService;
         }
 
 
@@ -104,17 +107,28 @@ namespace CarMarketplace.Controllers
 
         [HttpPost]
         [Route("CreateReview")]
-        public async Task<ActionResult<FavoriteDto>> CreateReview([FromBody] ReviewDto request)
+        public async Task<ActionResult<FavoriteDto>> CreateReview([FromBody] ReviewRequest request)
         {
             try
             {
-                if (request == null || request.Id <= 0 || request.UserId <= 0 || request.DealerId <= 0 &&
+                if (request == null || request.UserId <= 0 || request.DealerId <= 0 &&
                     request.Rating <= 0 || string.IsNullOrWhiteSpace(request.Comment))
                 {
                     return Ok(new
                     {
                         Success = false,
                         Message = "Invalid favorite data. The data can't be empty!"
+                    });
+                }
+
+                var newId = await _idService.GetNextIdAsync("CarImages", "Id");
+
+                if (newId <= 0)
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = "Failed to generate a new ID!"
                     });
                 }
 
@@ -141,7 +155,7 @@ namespace CarMarketplace.Controllers
 
                 var review = new Review
                 {
-                    Id = request.Id,
+                    Id = newId,
                     UserId = request.UserId,
                     DealerId = request.DealerId,
                     Rating = request.Rating,
@@ -175,7 +189,7 @@ namespace CarMarketplace.Controllers
 
         [HttpPut]
         [Route("UpdateReview/{id}")]
-        public async Task<IActionResult> UpdateReview(int id, [FromBody] ReviewDto request)
+        public async Task<IActionResult> UpdateReview(int id, [FromBody] ReviewRequest request)
         {
             try
             {
@@ -199,7 +213,7 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                if (request.Id <= 0 && request.UserId <= 0 && request.DealerId <= 0 &&
+                if (request.UserId <= 0 && request.DealerId <= 0 &&
                     request.Rating <= 0 && string.IsNullOrWhiteSpace(request.Comment))
                 {
                     return Ok(new
@@ -212,7 +226,6 @@ namespace CarMarketplace.Controllers
                 var user = _context.Users.FirstOrDefault(x => x.Id == request.UserId);
                 var dealer = _context.Dealers.FirstOrDefault(x => x.Id == request.DealerId);
 
-                if (request.Id > 0) review.Id = request.Id;
                 if (request.UserId > 0)
                 {
                     if (user == null)

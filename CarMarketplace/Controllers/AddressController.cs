@@ -1,6 +1,7 @@
 ﻿using CarMarketplace.Data;
 using CarMarketplace.Dto;
 using CarMarketplace.Models;
+using CarMarketplace.Services.IdGenerator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,12 @@ namespace CarMarketplace.Controllers
     public class AddressController : ControllerBase
     {
         private readonly CarDbContext _context;
+        private readonly IIdGenerationService _idService;
 
-        public AddressController(CarDbContext context)
+        public AddressController(CarDbContext context, IIdGenerationService idService)
         {
             _context = context;
+            _idService = idService;
         }
 
 
@@ -102,11 +105,11 @@ namespace CarMarketplace.Controllers
 
         [HttpPost]
         [Route("CreateAddress")]
-        public async Task<ActionResult<AddressDto>> CreateAddress([FromBody] AddressDto request)
+        public async Task<ActionResult<AddressDto>> CreateAddress([FromBody] AddressRequest request)
         {
             try
             {
-                if (request == null || request.Id <= 0 || string.IsNullOrWhiteSpace(request.StreetAddress) ||
+                if (request == null || string.IsNullOrWhiteSpace(request.StreetAddress) ||
                     string.IsNullOrWhiteSpace(request.PostalCode) || request.CityId <= 0)
                 {
                     return Ok(new
@@ -125,6 +128,17 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
+                var newId = await _idService.GetNextIdAsync("Addresses", "Id");
+
+                if (newId <= 0)
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = "Failed to generate a new ID!"
+                    });
+                }
+
                 var city = _context.Cities.FirstOrDefault(x => x.Id == request.CityId);
 
                 if (city == null)
@@ -138,7 +152,7 @@ namespace CarMarketplace.Controllers
 
                 var address = new Address
                 {
-                    Id = request.Id,
+                    Id = newId,
                     StreetAddress = request.StreetAddress,
                     PostalCode = request.PostalCode,
                     CityId = request.CityId
@@ -168,7 +182,7 @@ namespace CarMarketplace.Controllers
 
         [HttpPut]
         [Route("UpdateAddress/{id}")]
-        public async Task<IActionResult> UpdateAddress(int id, [FromBody] AddressDto request)
+        public async Task<IActionResult> UpdateAddress(int id, [FromBody] AddressRequest request)
         {
             try
             {
@@ -192,7 +206,7 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                if (request.Id <= 0 && string.IsNullOrWhiteSpace(request.StreetAddress) ||
+                if (string.IsNullOrWhiteSpace(request.StreetAddress) ||
                     string.IsNullOrWhiteSpace(request.PostalCode) && request.CityId <= 0)
                 {
                     return Ok(new
@@ -204,7 +218,6 @@ namespace CarMarketplace.Controllers
 
                 var city = _context.Cities.FirstOrDefault(x => x.Id == request.CityId);
 
-                if (request.Id > 0) address.Id = request.Id;
                 if (!string.IsNullOrWhiteSpace(request.StreetAddress)) address.StreetAddress = request.StreetAddress;
                 if (!string.IsNullOrWhiteSpace(request.PostalCode)) address.PostalCode = request.PostalCode;
                 if (request.CityId > 0)

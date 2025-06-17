@@ -1,6 +1,7 @@
 ﻿using CarMarketplace.Data;
 using CarMarketplace.Dto;
 using CarMarketplace.Models;
+using CarMarketplace.Services.IdGenerator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,12 @@ namespace CarMarketplace.Controllers
     public class DealerController : ControllerBase
     {
         private readonly CarDbContext _context;
+        private readonly IIdGenerationService _idService;
 
-        public DealerController(CarDbContext context)
+        public DealerController(CarDbContext context, IIdGenerationService idService)
         {
             _context = context;
+            _idService = idService;
         }
 
 
@@ -110,11 +113,11 @@ namespace CarMarketplace.Controllers
 
         [HttpPost]
         [Route("CreateDealer")]
-        public async Task<ActionResult<DealerDto>> CreateDealer([FromBody] DealerResponse request)
+        public async Task<ActionResult<DealerDto>> CreateDealer([FromBody] DealerRequest request)
         {
             try
             {
-                if (request == null || request.Id <= 0 || string.IsNullOrWhiteSpace(request.CompanyName) ||
+                if (request == null || string.IsNullOrWhiteSpace(request.CompanyName) ||
                     string.IsNullOrWhiteSpace(request.Description) || string.IsNullOrWhiteSpace(request.Website) ||
                     string.IsNullOrWhiteSpace(request.PhoneNumber) || request.AddressId <= 0 || request.UserId <= 0 ||
                     string.IsNullOrWhiteSpace(request.TaxId))
@@ -123,6 +126,17 @@ namespace CarMarketplace.Controllers
                     {
                         Success = false,
                         Message = "Invalid dealer data. The data can't be empty!"
+                    });
+                }
+
+                var newId = await _idService.GetNextIdAsync("Dealers", "Id");
+
+                if (newId <= 0)
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = "Failed to generate a new ID!"
                     });
                 }
 
@@ -149,7 +163,7 @@ namespace CarMarketplace.Controllers
 
                 var dealer = new Dealer
                 {
-                    Id = request.Id,
+                    Id = newId,
                     CompanyName = request.CompanyName,
                     Description = request.Description,
                     Website = request.Website,
@@ -189,7 +203,7 @@ namespace CarMarketplace.Controllers
 
         [HttpPut]
         [Route("UpdateDealer/{id}")]
-        public async Task<IActionResult> UpdateDealer(int id, [FromBody] DealerResponse request)
+        public async Task<IActionResult> UpdateDealer(int id, [FromBody] DealerRequest request)
         {
             try
             {
@@ -213,7 +227,7 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                if (request.Id <= 0 && string.IsNullOrWhiteSpace(request.CompanyName) ||
+                if (string.IsNullOrWhiteSpace(request.CompanyName) ||
                     string.IsNullOrWhiteSpace(request.Description) && string.IsNullOrWhiteSpace(request.Website) &&
                     string.IsNullOrWhiteSpace(request.PhoneNumber) && request.AddressId <= 0 &&
                     string.IsNullOrWhiteSpace(request.TaxId) && request.UserId <= 0)
@@ -228,7 +242,6 @@ namespace CarMarketplace.Controllers
                 var user = _context.Users.FirstOrDefault(x => x.Id == request.UserId);
                 var address = _context.Addresses.FirstOrDefault(x => x.Id == request.AddressId);
 
-                if (request.Id > 0) dealer.Id = request.Id;
                 if (!string.IsNullOrWhiteSpace(request.CompanyName)) dealer.CompanyName = request.CompanyName;
                 if (!string.IsNullOrWhiteSpace(request.Description)) dealer.Description = request.Description;
                 if (!string.IsNullOrWhiteSpace(request.Website)) dealer.Website = request.Website;

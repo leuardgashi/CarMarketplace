@@ -1,6 +1,7 @@
 ﻿using CarMarketplace.Data;
 using CarMarketplace.Dto;
 using CarMarketplace.Models;
+using CarMarketplace.Services.IdGenerator;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +13,12 @@ namespace CarMarketplace.Controllers
     public class CarListingController : ControllerBase
     {
         private readonly CarDbContext _context;
+        private readonly IIdGenerationService _idService;
 
-        public CarListingController(CarDbContext context)
+        public CarListingController(CarDbContext context, IIdGenerationService idService)
         {
             _context = context;
+            _idService = idService;
         }
 
 
@@ -150,7 +153,7 @@ namespace CarMarketplace.Controllers
 
         [HttpPost]
         [Route("CreateCarListing")]
-        public async Task<ActionResult<CarListingDto>> CreateCarListing([FromBody] CarListingDto request)
+        public async Task<ActionResult<CarListingDto>> CreateCarListing([FromBody] CarListingRequest request)
         {
             try
             {
@@ -163,9 +166,20 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
+                var newId = await _idService.GetNextIdAsync("CarListings", "Id");
+
+                if (newId <= 0)
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = "Failed to generate a new ID!"
+                    });
+                }
+
                 var car = new CarListing
                 {
-                    Id = request.Id,
+                    Id = newId,
                     Title = request.Title,
                     Description = request.Description,
                     UserId = request.UserId,
@@ -243,7 +257,7 @@ namespace CarMarketplace.Controllers
 
         [HttpPut]
         [Route("UpdateCarListings/{id}")]
-        public async Task<IActionResult> UpdateCarListing(int id, [FromBody] CarListingDto request)
+        public async Task<IActionResult> UpdateCarListing(int id, [FromBody] CarListingRequest request)
         {
             try
             {
@@ -266,8 +280,7 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                if (request.Id <= 0 &&
-                    string.IsNullOrWhiteSpace(request.Title) &&
+                if (string.IsNullOrWhiteSpace(request.Title) &&
                     request.UserId <= 0)
                 {
                     return Ok(new
@@ -277,7 +290,6 @@ namespace CarMarketplace.Controllers
                     });
                 }
 
-                if (request.Id > 0) car.Id = request.Id;
                 if (!string.IsNullOrWhiteSpace(request.Title)) car.Title = request.Title;
                 if (request.UserId > 0) car.UserId = request.UserId;
 
