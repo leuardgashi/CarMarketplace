@@ -33,6 +33,8 @@
 
         public string? Description { get; set; }
 
+        public string? DealerImage { get; set; }
+
         public string? Website { get; set; }
 
         public string? PhoneNumber { get; set; }

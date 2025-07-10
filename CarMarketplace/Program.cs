@@ -16,6 +16,26 @@ var configuration = new ConfigurationBuilder()
                .AddJsonFile("appsettings.json")
                .Build();
 
+// Add CORS policy before other services
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowSpecificOrigins", policy =>
+    {
+        policy.WithOrigins(
+                "http://localhost:3000",    // React default
+                "http://localhost:4200",    // Angular default
+                "http://localhost:8080",    // Vue default
+                "http://localhost:5173",    // Vite default
+                "http://localhost:5500",    // Live Server default
+                "http://127.0.0.1:5500",    // Alternative Live Server
+                "http://127.0.0.1:5501"
+            )
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
+
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IIdGenerationService, IdGenerationService>();
 
@@ -90,6 +110,20 @@ app.UseSwagger();
 app.UseSwaggerUI();
 
 app.UseHttpsRedirection();
+
+// Add CORS middleware (must come before UseAuthentication and UseAuthorization)
+app.UseCors("AllowSpecificOrigins");
+
+app.Use(async (context, next) =>
+{
+    // Security headers (indexer syntax)
+    context.Response.Headers["X-Frame-Options"] = "DENY";
+    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    context.Response.Headers["Content-Security-Policy"] = "default-src 'self'";
+
+    await next();
+});
 
 app.UseAuthentication();
 
