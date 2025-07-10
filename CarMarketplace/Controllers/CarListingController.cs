@@ -157,12 +157,22 @@ namespace CarMarketplace.Controllers
         {
             try
             {
-                if (request == null || string.IsNullOrWhiteSpace(request.Title) || request.UserId <= 0)
+                if (request == null || string.IsNullOrWhiteSpace(request.Title) || 
+                    string.IsNullOrWhiteSpace(request.Vin) || request.UserId <= 0)
                 {
                     return Ok(new
                     {
                         Success = false,
                         Message = "Invalid car listing data. The data can't be empty!"
+                    });
+                }
+
+                if (_context.CarListings.Any(x => x.Vin == request.Vin))
+                {
+                    return Ok(new
+                    {
+                        Success = false,
+                        Message = "This VIN already exists!"
                     });
                 }
 
@@ -281,7 +291,7 @@ namespace CarMarketplace.Controllers
                 }
 
                 if (string.IsNullOrWhiteSpace(request.Title) &&
-                    request.UserId <= 0)
+                    string.IsNullOrWhiteSpace(request.Vin) && request.UserId <= 0)
                 {
                     return Ok(new
                     {
@@ -291,6 +301,7 @@ namespace CarMarketplace.Controllers
                 }
 
                 if (!string.IsNullOrWhiteSpace(request.Title)) car.Title = request.Title;
+                if (string.IsNullOrWhiteSpace(request.Vin)) car.Vin = request.Vin;
                 if (request.UserId > 0) car.UserId = request.UserId;
 
                 car.UpdatedAt = DateTime.Now;
