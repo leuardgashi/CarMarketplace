@@ -57,6 +57,8 @@
         public DateTime? CreatedAt { get; set; }
 
         public DateTime? UpdatedAt { get; set; }
+
+        public string? PrimaryImageUrl { get; set; }
     }
 
     public class CarListingRequest

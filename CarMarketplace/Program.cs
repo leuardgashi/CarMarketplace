@@ -1,8 +1,10 @@
 using CarMarketplace.Data;
+using CarMarketplace.Services.CarService;
 using CarMarketplace.Services.IdGenerator;
 using CarMarketplace.Services.Jwt;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using System.Text;
@@ -28,7 +30,8 @@ builder.Services.AddCors(options =>
                 "http://localhost:5173",    // Vite default
                 "http://localhost:5500",    // Live Server default
                 "http://127.0.0.1:5500",    // Alternative Live Server
-                "http://127.0.0.1:5501"
+                "http://127.0.0.1:5501",
+                "http://192.168.200.250:3000"  // React my PC port
             )
             .AllowAnyHeader()
             .AllowAnyMethod()
@@ -38,7 +41,7 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IIdGenerationService, IdGenerationService>();
-
+builder.Services.AddScoped<ICarListingService, CarListingService>();
 
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
